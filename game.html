@@ -1,0 +1,91 @@
+<!DOCTYPE html><html lang="zh-HK"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>未來3000：星際大戰場</title>
+<style>
+  body { font-family: "PingFang HK", sans-serif; margin: 0; text-align: center; background: #050711; color: #fff; }
+  .bar { background: rgba(17,22,43,0.95); padding: 10px; display: flex; justify-content: space-around; align-items: center; border-bottom: 2px solid #05d9e8; font-weight: bold; flex-wrap: wrap; gap: 8px; }
+  canvas { display: block; margin: 10px auto; border: 2px solid #05d9e8; border-radius: 16px; max-width: 96vw; touch-action: none; box-shadow: 0 0 25px rgba(5,217,232,0.3); }
+  .btn { background: linear-gradient(90deg, #ff2a6d, #05d9e8); color: #fff; border: none; padding: 8px 18px; border-radius: 20px; font-weight: bold; cursor: pointer; text-decoration: none; font-size: .85rem; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <a href="index.html" class="btn">🏠 返回官網</a>
+  <span id="sc">🔵 藍軍 0 vs 0 🔴 紅軍</span>
+  <span id="air" style="color:#ffe66d">🛸 飛來空降支援：5 / 5 次</span>
+  <button class="btn" onclick="resetWar()">🔄 重新開戰</button>
+</div>
+<p style="margin:6px 0;font-size:.85rem;color:#94a3b8">點擊戰場任意位置召喚「未來空降機甲＋軌道雷射」（每場限 5 次），保護藍軍出生基地！</p>
+<canvas id="c" width="760" height="440"></canvas>
+<script>
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+let units = [], lasers = [], blasts = [], stars = [], scoreB = 0, scoreR = 0, airLeft = 5;
+for (let i = 0; i < 65; i++) stars.push({ x: Math.random() * 760, y: Math.random() * 220, r: Math.random() * 1.8, s: Math.random() * 0.05 + 0.02 });
+function spawn(team, x, y, hp = 30) { units.push({ team, x, y, hp, cd: Math.random() * 40, born: 1 }); }
+function resetWar() {
+  units = []; lasers = []; blasts = []; scoreB = 0; scoreR = 0; airLeft = 5;
+  document.getElementById('air').innerText = '🛸 飛來空降支援：5 / 5 次';
+  for (let i = 0; i < 12; i++) { spawn('B', 75 + Math.random() * 40, 120 + Math.random() * 240); spawn('R', 645 + Math.random() * 40, 120 + Math.random() * 240); }
+}
+c.addEventListener('pointerdown', e => {
+  if (airLeft <= 0) return alert('⚠️ 本場 5 次「未來空降支援」已全部用完！');
+  const r = c.getBoundingClientRect();
+  const x = (e.clientX - r.left) * (760 / r.width), y = (e.clientY - r.top) * (440 / r.height);
+  airLeft--; document.getElementById('air').innerText = `🛸 飛來空降支援：${airLeft} / 5 次`;
+  blasts.push({ x, y, r: 10, a: 1 });
+  units.forEach(u => { if (u.team === 'R' && Math.hypot(u.x - x, u.y - y) < 115) u.hp -= 65; });
+  for (let i = 0; i < 4; i++) spawn('B', x + (Math.random() - 0.5) * 40, y + (Math.random() - 0.5) * 40, 55);
+});
+setInterval(() => {
+  if (units.filter(u => u.team === 'B').length < 16) spawn('B', 75, 160 + Math.random() * 140);
+  if (units.filter(u => u.team === 'R').length < 16) spawn('R', 685, 160 + Math.random() * 140);
+}, 1300);
+function drawScenery() {
+  const sky = ctx.createLinearGradient(0, 0, 0, 440);
+  sky.addColorStop(0, '#090420'); sky.addColorStop(0.5, '#1b1145'); sky.addColorStop(1, '#0b192c');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, 760, 440);
+  stars.forEach(s => { ctx.fillStyle = `rgba(255,255,255,${0.4 + Math.sin(Date.now() * s.s) * 0.4})`; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.28); ctx.fill(); });
+  const pl = ctx.createRadialGradient(540, 85, 10, 540, 85, 55);
+  pl.addColorStop(0, '#ff8fa3'); pl.addColorStop(1, '#533483');
+  ctx.fillStyle = pl; ctx.beginPath(); ctx.arc(540, 85, 52, 0, 6.28); ctx.fill();
+  ctx.strokeStyle = 'rgba(78,205,196,0.5)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(540, 85, 95, 18, -0.25, 0, 6.28); ctx.stroke();
+  ctx.fillStyle = 'rgba(10,15,35,0.85)';
+  [40, 90, 140, 210, 270, 470, 520, 610, 670].forEach((bx, idx) => { const bh = 40 + (idx % 3) * 28; ctx.fillRect(bx, 210 - bh, 32, bh); });
+  ctx.strokeStyle = 'rgba(5,217,232,0.12)'; ctx.lineWidth = 1;
+  for (let gx = 0; gx <= 760; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 210); ctx.lineTo(gx, 440); ctx.stroke(); }
+  for (let gy = 210; gy <= 440; gy += 35) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(760, gy); ctx.stroke(); }
+  [[75, 230, '#05d9e8', '🔵 藍軍出生基地'], [685, 230, '#ff2a6d', '🔴 紅軍出生要塞']].forEach(([bx, by, col, lbl]) => {
+    ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(bx, by, 34 + Math.sin(Date.now() / 200) * 4, 0, 6.28); ctx.stroke();
+    ctx.fillStyle = col; ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.arc(bx, by, 30, 0, 6.28); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(lbl, bx, by - 44);
+  });
+}
+function loop() {
+  drawScenery();
+  for (let i = units.length - 1; i >= 0; i--) {
+    const u = units[i];
+    if (u.hp <= 0) { u.team === 'R' ? scoreB++ : scoreR++; units.splice(i, 1); continue; }
+    let target = null, minD = 999;
+    units.forEach(o => { if (o.team !== u.team) { const d = Math.hypot(o.x - u.x, o.y - u.y); if (d < minD) { minD = d; target = o; } } });
+    if (target) {
+      if (minD > 145) { u.x += ((target.x - u.x) / minD) * 1.15; u.y += ((target.y - u.y) / minD) * 1.15; }
+      else if (--u.cd <= 0) { u.cd = 45 + Math.random() * 25; target.hp -= 10; lasers.push({ x1: u.x, y1: u.y, x2: target.x, y2: target.y, col: u.team === 'B' ? '#05d9e8' : '#ff2a6d', a: 1 }); }
+    }
+    if (u.born > 0) { ctx.strokeStyle = '#ffe66d'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(u.x, u.y, 20 * u.born, 0, 6.28); ctx.stroke(); u.born -= 0.05; }
+    ctx.fillStyle = u.team === 'B' ? '#05d9e8' : '#ff2a6d'; ctx.beginPath(); ctx.arc(u.x, u.y, u.hp > 35 ? 10 : 6, 0, 6.28); ctx.fill();
+  }
+  for (let i = lasers.length - 1; i >= 0; i--) {
+    const l = lasers[i]; ctx.strokeStyle = l.col; ctx.globalAlpha = l.a; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke(); l.a -= 0.12; if (l.a <= 0) lasers.splice(i, 1);
+  }
+  for (let i = blasts.length - 1; i >= 0; i--) {
+    const b = blasts[i]; ctx.strokeStyle = `rgba(255,230,109,${b.a})`; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.28); ctx.stroke(); b.r += 6; b.a -= 0.04; if (b.a <= 0) blasts.splice(i, 1);
+  }
+  ctx.globalAlpha = 1; document.getElementById('sc').innerText = `🔵 藍軍 ${scoreB} vs ${scoreR} 🔴 紅軍`;
+  requestAnimationFrame(loop);
+}
+resetWar(); loop();
+</script>
+</body>
+</html>
